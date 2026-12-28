@@ -41,11 +41,9 @@ import fr.moribus.imageonmap.i18n.I;
 import fr.moribus.imageonmap.ui.MapItemManager;
 import java.io.File;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.bukkit.Material;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.bukkit.entity.Player;
@@ -106,27 +104,6 @@ public abstract class ImageMap implements ConfigurationSerializable {
             default:
                 throw new IllegalArgumentException("Unhandled map type given");
         }
-    }
-
-    public static Integer[] getSize(UUID playerUUID, String id) {
-
-        ConfigurationSection section =
-                MapManager.getPlayerMapStore(playerUUID).getToolConfig().getConfigurationSection("PlayerMapStore");
-
-        if (section == null) {
-            return null;
-        }
-        List<Map<String, Object>> list = (List<Map<String, Object>>) section.getList("mapList");
-        if (list == null) {
-            return null;
-        }
-
-        for (Map<String, Object> tmpMap : list) {
-            if (tmpMap.get("id").equals(id)) {
-                return new Integer[] {(Integer) tmpMap.get("columns"), (Integer) tmpMap.get("rows")};
-            }
-        }
-        return null;
     }
 
     protected static <T> T getFieldValue(Map<String, Object> map, String fieldName)

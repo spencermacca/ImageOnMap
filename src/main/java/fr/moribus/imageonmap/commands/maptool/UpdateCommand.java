@@ -45,6 +45,7 @@ import fr.moribus.imageonmap.image.ImageRendererExecutor;
 import fr.moribus.imageonmap.image.ImageUtils;
 import fr.moribus.imageonmap.map.ImageMap;
 import fr.moribus.imageonmap.map.MapManager;
+import fr.moribus.imageonmap.map.PosterMap;
 import fr.moribus.imageonmap.tools.ActionBar;
 import fr.moribus.imageonmap.tools.ChatColor;
 import fr.moribus.imageonmap.tools.PluginLogger;
@@ -177,13 +178,12 @@ public class UpdateCommand extends IoMCommand {
                 //TODO replace by a check of the load status.(if not loaded load the mapmanager)
                 MapManager.load(false);//we don't want to spam the console each time we reload the mapManager
 
-                Integer[] size = {1, 1};
-                if (map.getType() == ImageMap.Type.POSTER) {
-                    size = map.getSize(map.getUserUUID(), map.getId());
+                int width = 1;
+                int height = 1;
+                if (map instanceof PosterMap) {
+                    width = ((PosterMap) map).getColumnCount();
+                    height = ((PosterMap) map).getRowCount();
                 }
-
-                int width = size[0];
-                int height = size[1];
                 try {
                     if (playerSender != null) {
                         ActionBar.sendPermanentMessage(playerSender, ChatColor.DARK_GREEN + I.t("Updating..."));

@@ -55,6 +55,8 @@ import javax.imageio.ImageIO;
 import org.bukkit.Bukkit;
 
 public class ImageRendererExecutor extends Worker {
+    private static final int MAX_REDIRECTS = 20;
+
     public ImageRendererExecutor() {
         super("Image Renderer");
     }
@@ -69,20 +71,62 @@ public class ImageRendererExecutor extends Worker {
         return new URL(url.toString().replaceAll("(?i)([?&]format=)[^&#]*", "$1png"));
     }
 
-    private static URLConnection connecting(URL url) throws IOException {
-        final URLConnection connection = requestDecodableFormat(url).openConnection();
-        connection.addRequestProperty("User-Agent",
-                "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:25.0) Gecko/20100101 Firefox/25.0");
-        connection.connect();
+    static URLConnection connecting(URL url) throws IOException {
+        URL currentUrl = url;
+        for (int redirects = 0; ; redirects++) {
+            final URLConnection connection = requestDecodableFormat(currentUrl).openConnection();
+            connection.addRequestProperty("User-Agent",
+                    "Mozilla/5.0 (Windows NT 6.1; WOW64; rv:25.0) Gecko/20100101 Firefox/25.0");
+            if (!(connection instanceof HttpURLConnection)) {
+                connection.connect();
+                return connection;
+            }
 
-        if (connection instanceof HttpURLConnection) {
             final HttpURLConnection httpConnection = (HttpURLConnection) connection;
+            // Java never follows redirects from http to https (or the opposite), so we follow all of them ourselves.
+            httpConnection.setInstanceFollowRedirects(false);
+            httpConnection.connect();
+
             final int httpCode = httpConnection.getResponseCode();
-            if ((httpCode / 100) != 2) {
+            if ((httpCode / 100) == 2) {
+                return connection;
+            }
+
+            final URL redirection = getRedirection(httpConnection);
+            httpConnection.disconnect();
+            if (redirection == null || redirects >= MAX_REDIRECTS) {
                 throw new IOException(I.t("HTTP error: {0} {1}", httpCode, httpConnection.getResponseMessage()));
             }
+            currentUrl = redirection;
         }
-        return connection;
+    }
+
+    /**
+     * Returns the URL the given response redirects to, or null if there is no redirection we can follow.
+     */
+    @SuppressWarnings("deprecation")
+    private static URL getRedirection(final HttpURLConnection connection) throws IOException {
+        switch (connection.getResponseCode()) {
+            case 301:
+            case 302:
+            case 303:
+            case 307:
+            case 308:
+                break;
+            default:
+                return null;
+        }
+
+        final String location = connection.getHeaderField("Location");
+        if (location == null) {
+            return null;
+        }
+
+        // The location may be relative to the current URL
+        final URL redirection = new URL(connection.getURL(), location);
+        final String protocol = redirection.getProtocol();
+        // Other protocols, like file, must not be reachable through a redirection
+        return protocol.equals("http") || protocol.equals("https") ? redirection : null;
     }
 
     private static void checkSizeLimit(final UUID playerUUID, final BufferedImage image) throws IOException {
